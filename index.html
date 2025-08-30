@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<title>投資計算機</title>
+
+<!-- PWA basics -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFF9C4">
+<link rel="apple-touch-icon" href="apple-touch-icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="投資計算機">
+
+<style>
+  :root{
+    --bg: #FFF9C4;           /* light yellow */
+    --fg: #222;
+    --muted: #666;
+    --accent: #111;
+    --card: #fffef0;
+    --radius: 14px;
+    --border: #e0d98c;
+    --active-bg: #d6f5d6;    /* light green for active toggle */
+    --active-text: #0a6b2b;
+    --active-border: #9fe19f;
+  }
+  *{ box-sizing: border-box; }
+  html, body{
+    height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  .wrap{
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 20px 16px 88px; /* bottom space for footer */
+  }
+  h1{
+    margin: 12px 0 10px;
+    text-align: center;
+    font-size: clamp(22px, 6vw, 32px);
+    letter-spacing: 0.05em;
+  }
+  .topbar{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  /* Toggle (segmented) */
+  .toggle{
+    display: inline-grid;
+    grid-auto-flow: column;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    background: #fff8cc;
+  }
+  .toggle button{
+    padding: 6px 12px;
+    font-size: 12px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .toggle button.active{
+    background: var(--active-bg);
+    color: var(--active-text);
+    font-weight: 700;
+    border-left: 1px solid var(--active-border);
+    border-right: 1px solid var(--active-border);
+  }
+
+  .input-area{
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;                /* input and percent block on separate rows */
+    margin: 6px 0 14px;
+  }
+
+  .input-shell{
+    position: relative;
+  }
+  .input-shell input[type="number"]{
+    width: 100%;
+    font-size: clamp(20px, 6vw, 28px);
+    padding: 16px 44px 16px 16px;
+    border: 2px solid var(--border);
+    background: #fffdf2;
+    border-radius: var(--radius);
+    -webkit-appearance: none;
+    appearance: textfield;
+    outline: none;
+  }
+  /* hide spin buttons on iOS/Chrome */
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button{ -webkit-appearance: none; margin: 0; }
+  .clear-btn{
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: #fff8cc;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .percent-mini{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;              /* full width on its own row */
+  }
+  .mini{
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 6px;
+    background: #fffdf2;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .mini input{
+    width: 100%;
+    font-size: 16px;
+    padding: 8px 10px;
+    border: 1px solid #eee3a6;
+    border-radius: 8px;
+    background: #fffef6;
+    outline: none;
+  }
+  .mini span{ white-space: nowrap; }
+
+  .cards{
+    margin-top: 8px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .card{
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 12px;
+    box-shadow: 0 2px 0 rgba(0,0,0,0.04);
+    display: grid;
+    grid-template-rows: 1fr auto auto;
+    gap: 6px;
+  }
+  .value{
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(20px, 6.4vw, 32px);
+    line-height: 1.12;
+    word-break: break-all;     /* allow wrapping inside long numbers */
+  }
+  .subtag{
+    justify-self: center;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    background: #fff8cc;
+    border-radius: 999px;
+    font-size: 12px;
+    color: #333;
+  }
+  .copy-btn{
+    justify-self: center;
+    border: 1px solid var(--border);
+    background: #fff8cc;
+    border-radius: 999px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: #333;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .hint{
+    margin-top: 10px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    opacity: .9;
+  }
+
+  .footer{
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    background: rgba(255, 249, 196, 0.95);
+    border-top: 1px solid var(--border);
+    backdrop-filter: blur(4px);
+    padding: 10px 14px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .clock{ font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>投資計算機</h1>
+
+    <div class="topbar">
+      <div class="toggle" role="tablist" aria-label="小數位顯示模式" id="modeToggle">
+        <button type="button" role="tab" aria-selected="true" id="modeMatch" class="active">跟隨輸入</button>
+        <button type="button" role="tab" aria-selected="false" id="modeFixed">固定 8 位</button>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-shell">
+        <input id="base" type="number" inputmode="decimal" step="0.00000001" placeholder="輸入數值 (最多 8 位小數)">
+        <button class="clear-btn" aria-label="清除" title="清除" id="clearBtn">&times;</button>
+      </div>
+
+      <div class="percent-mini" aria-label="調整百分比">
+        <label class="mini" title="增加百分比">
+          <span>+ %</span>
+          <input id="plusPct" type="number" inputmode="decimal" step="0.01" value="10" min="0" max="100">
+        </label>
+        <label class="mini" title="減少百分比">
+          <span>- %</span>
+          <input id="minusPct" type="number" inputmode="decimal" step="0.01" value="5" min="0" max="100">
+        </label>
+      </div>
+    </div>
+
+    <div class="cards" role="group" aria-label="計算結果">
+      <div class="card">
+        <div class="value" id="vBase">—</div>
+        <div class="subtag">原始數值</div>
+        <button class="copy-btn" data-target="vBase">複製</button>
+      </div>
+      <div class="card">
+        <div class="value" id="vPlus">—</div>
+        <div class="subtag" id="lblPlus">+10%</div>
+        <button class="copy-btn" data-target="vPlus">複製</button>
+      </div>
+      <div class="card">
+        <div class="value" id="vMinus">—</div>
+        <div class="subtag" id="lblMinus">-5%</div>
+        <button class="copy-btn" data-target="vMinus">複製</button>
+      </div>
+    </div>
+
+    <div class="hint">可加入主畫面使用全螢幕；在「固定 8 位 / 跟隨輸入」切換顯示模式。資料與設定會自動保存。</div>
+  </div>
+
+  <div class="footer">
+    <span>現在時間：</span><span class="clock" id="clock">--:--:--</span>
+  </div>
+
+<script>
+// Register Service Worker (only works on HTTPS or localhost)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  });
+}
+
+(function(){
+  const $ = (id)=>document.getElementById(id);
+  const base = $("base");
+  const plusPct = $("plusPct");
+  const minusPct = $("minusPct");
+  const vBase = $("vBase");
+  const vPlus = $("vPlus");
+  const vMinus = $("vMinus");
+  const lblPlus = $("lblPlus");
+  const lblMinus = $("lblMinus");
+  const clearBtn = $("clearBtn");
+  const clock = $("clock");
+  const modeMatchBtn = $("modeMatch");
+  const modeFixedBtn = $("modeFixed");
+
+  const LS_KEY = "invest_calc_v6";
+
+  function getDecimals(str){
+    if (typeof str !== "string") str = String(str ?? "");
+    const m = str.match(/\.(\d+)/);
+    let d = m ? m[1].length : 0;
+    if (d > 8) d = 8;
+    if (d < 0) d = 0;
+    return d;
+  }
+
+  function fmt(num, decimals){
+    if (!isFinite(num)) return "—";
+    decimals = Math.max(0, Math.min(8, decimals|0));
+    return num.toFixed(decimals);
+  }
+
+  function parseOrNull(val){
+    if (val === "" || val === null || typeof val === "undefined") return null;
+    const n = Number(val);
+    return isFinite(n) ? n : null;
+  }
+
+  function updateModeUI(mode){
+    if (mode === "fixed"){
+      modeMatchBtn.classList.remove("active");
+      modeFixedBtn.classList.add("active");
+      modeMatchBtn.setAttribute("aria-selected","false");
+      modeFixedBtn.setAttribute("aria-selected","true");
+    }else{
+      modeMatchBtn.classList.add("active");
+      modeFixedBtn.classList.remove("active");
+      modeMatchBtn.setAttribute("aria-selected","true");
+      modeFixedBtn.setAttribute("aria-selected","false");
+    }
+  }
+
+  function recalc({save=true, mode} = {}){
+    const b = parseOrNull(base.value);
+    const pp = parseOrNull(plusPct.value);
+    const mp = parseOrNull(minusPct.value);
+
+    const stored = loadLS();
+    const m = mode ?? (stored.mode || "match");
+    const decimals = (m === "fixed") ? 8 : getDecimals(base.value);
+
+    lblPlus.textContent = `+${(pp ?? 0)}%`;
+    lblMinus.textContent = `-${(mp ?? 0)}%`;
+
+    if (b === null){
+      vBase.textContent = "—";
+      vPlus.textContent = "—";
+      vMinus.textContent = "—";
+    } else {
+      vBase.textContent = fmt(b, decimals);
+      const plusVal = b * (1 + (pp ?? 0)/100);
+      const minusVal = b * (1 - (mp ?? 0)/100);
+      vPlus.textContent = fmt(plusVal, decimals);
+      vMinus.textContent = fmt(minusVal, decimals);
+    }
+    if (save){
+      try{
+        const payload = { b: base.value, pp: plusPct.value, mp: minusPct.value, mode: m };
+        localStorage.setItem(LS_KEY, JSON.stringify(payload));
+      }catch(e){}
+    }
+    updateModeUI(m);
+  }
+
+  // Copy helpers
+  async function copyText(txt, btn){
+    try{
+      await navigator.clipboard.writeText(txt);
+      flash(btn, "已複製");
+    } catch(e){
+      window.prompt("複製以下文字：", txt);
+    }
+  }
+  function flash(btn, msg){
+    const original = btn.textContent;
+    btn.textContent = msg;
+    btn.disabled = true;
+    setTimeout(()=>{
+      btn.textContent = original;
+      btn.disabled = false;
+    }, 900);
+  }
+
+  // wire copy buttons
+  document.querySelectorAll(".copy-btn").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      const id = btn.getAttribute("data-target");
+      const el = document.getElementById(id);
+      const txt = el?.textContent ?? "";
+      if (txt && txt !== "—"){
+        copyText(txt, btn);
+      }else{
+        flash(btn, "無數值");
+      }
+    });
+  });
+
+  // Live update time
+  function tick(){
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth()+1).padStart(2,"0");
+    const d = String(now.getDate()).padStart(2,"0");
+    const hh = String(now.getHours()).padStart(2,"0");
+    const mm = String(now.getMinutes()).padStart(2,"0");
+    const ss = String(now.getSeconds()).padStart(2,"0");
+    clock.textContent = `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
+  }
+  setInterval(tick, 1000);
+  tick();
+
+  function loadLS(){
+    try{
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) return JSON.parse(raw) || {};
+    }catch(e){}
+    return {};
+  }
+
+  // Load from localStorage
+  (()=>{
+    const obj = loadLS();
+    if (typeof obj.b !== "undefined") base.value = obj.b;
+    if (typeof obj.pp !== "undefined") plusPct.value = obj.pp;
+    if (typeof obj.mp !== "undefined") minusPct.value = obj.mp;
+    updateModeUI(obj.mode || "match");
+  })();
+
+  function clearAll(){
+    base.value = "";
+    base.focus();
+    recalc();
+  }
+
+  base.addEventListener("input", ()=>recalc());
+  plusPct.addEventListener("input", ()=>recalc());
+  minusPct.addEventListener("input", ()=>recalc());
+
+  clearBtn.addEventListener("click", clearAll);
+
+  // Toggle events
+  modeMatchBtn.addEventListener("click", ()=>{
+    recalc({mode:"match"});
+  });
+  modeFixedBtn.addEventListener("click", ()=>{
+    recalc({mode:"fixed"});
+  });
+
+  // Initialize
+  recalc({save:false});
+})();
+</script>
+</body>
+</html>
